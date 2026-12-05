@@ -185,6 +185,17 @@ const OVERLAY_CSS = `
   .ld-status-hint.error {
     color: #fca5a5;
   }
+
+  .ld-warning-pill {
+    margin-top: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+    font-size: 11px;
+    line-height: 1.3;
+  }
 `;
 
 export class SubtitleOverlayController {
@@ -452,6 +463,14 @@ export class SubtitleOverlayController {
       }
 
       this.linesEl.appendChild(lineDiv);
+    }
+
+    // Surface non-fatal warning (e.g. transient TTS/network glitch) without hiding live subtitles
+    if (this.state.status === 'running' && this.state.errorMessage) {
+      const warnEl = this.doc.createElement('div');
+      warnEl.className = 'ld-warning-pill';
+      warnEl.textContent = this.state.errorMessage;
+      this.linesEl.appendChild(warnEl);
     }
   }
 

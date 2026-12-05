@@ -24,6 +24,35 @@ const dubQueue = new DubAudioQueue({
 // Smooth continuous PCM24k streaming scheduler for Gemini Live audio chunks
 let livePcmNextPlayTime = 0;
 let livePcmDuckTimer: ReturnType<typeof setTimeout> | null = null;
+// Track every active AudioBufferSourceNode so toggling dubbing OFF silences audio immediately
+const activeDubSources = new Set<AudioBufferSourceNode>();
+
+function stopActiveDubAudio(): void {
+  if (livePcmDuckTimer !== null) {
+    clearTimeout(livePcmDuckTimer);
+    livePcmDuckTimer = null;
+  }
+  livePcmNextPlayTime = 0;
+  dubQueue.clear();
+  for (const src of activeDubSources) {
+    try {
+      src.onended = null;
+      src.stop();
+      src.disconnect();
+    } catch {
+      // Source may have already stopped
+    }
+  }
+  activeDubSources.clear();
+  if (typeof speechSynthesis !== 'undefined') {
+    try {
+      speechSynthesis.cancel();
+    } catch {
+      // Ignore synthesis cancel errors
+    }
+  }
+  applyDucking(false);
+}
 
 function applyDucking(ducked: boolean): void {
   if (!passthroughGain || !audioContext || !currentSettings) return;
@@ -48,10 +77,15 @@ function createEngineCallbacks(): EngineCallbacks {
     },
     onEncodedDubAudio: (audioData, id) => {
       if (!currentSettings?.dubbingEnabled || !audioContext || !dubGain) return;
+      let cancelCurrent: (() => void) | null = null;
       dubQueue.enqueue({
         id,
         enqueuedAt: Date.now(),
-        play: (rate) => playEncodedAudio(audioData, rate)
+        play: (rate) =>
+          playEncodedAudio(audioData, rate, (stopFn) => {
+            cancelCurrent = stopFn;
+          }),
+        cancel: () => cancelCurrent?.()
       });
     },
     onPcm24kDubAudio: (pcm16) => {
@@ -77,7 +111,11 @@ function createEngineCallbacks(): EngineCallbacks {
   };
 }
 
-async function playEncodedAudio(rawBuffer: ArrayBuffer, playbackRate: number): Promise<void> {
+async function playEncodedAudio(
+  rawBuffer: ArrayBuffer,
+  playbackRate: number,
+  registerCancel?: (stopFn: () => void) => void
+): Promise<void> {
   if (!audioContext || !dubGain) return;
   if (audioContext.state === 'suspended') {
     await audioContext.resume();
@@ -86,7 +124,7 @@ async function playEncodedAudio(rawBuffer: ArrayBuffer, playbackRate: number): P
   const decoded = await audioContext.decodeAudioData(cloned);
 
   return new Promise<void>((resolve) => {
-    if (!audioContext || !dubGain) {
+    if (!audioContext || !dubGain || !currentSettings?.dubbingEnabled) {
       resolve();
       return;
     }
@@ -94,10 +132,32 @@ async function playEncodedAudio(rawBuffer: ArrayBuffer, playbackRate: number): P
     source.buffer = decoded;
     source.playbackRate.value = playbackRate;
     source.connect(dubGain);
-    source.onended = () => {
-      source.disconnect();
+    activeDubSources.add(source);
+
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      activeDubSources.delete(source);
+      try {
+        source.disconnect();
+      } catch {
+        // Already disconnected
+      }
       resolve();
     };
+
+    registerCancel?.(() => {
+      try {
+        source.onended = null;
+        source.stop();
+      } catch {
+        // Already stopped
+      }
+      finish();
+    });
+
+    source.onended = finish;
     source.start();
   });
 }
@@ -115,6 +175,15 @@ function scheduleLivePcm24kChunk(pcm16: Int16Array): void {
   const source = audioContext.createBufferSource();
   source.buffer = audioBuffer;
   source.connect(dubGain);
+  activeDubSources.add(source);
+  source.onended = () => {
+    activeDubSources.delete(source);
+    try {
+      source.disconnect();
+    } catch {
+      // Ignore disconnect errors
+    }
+  };
 
   const now = audioContext.currentTime;
   if (livePcmNextPlayTime < now) {
@@ -226,12 +295,7 @@ async function startCapture(streamId: string, settings: LingoDubSettings): Promi
 }
 
 async function stopCapture(emitIdle = true): Promise<void> {
-  if (livePcmDuckTimer !== null) {
-    clearTimeout(livePcmDuckTimer);
-    livePcmDuckTimer = null;
-  }
-  livePcmNextPlayTime = 0;
-  dubQueue.clear();
+  stopActiveDubAudio();
 
   if (activeEngine) {
     const engine = activeEngine;
@@ -280,8 +344,9 @@ async function stopCapture(emitIdle = true): Promise<void> {
   }
 }
 
-function handleSettingsUpdate(nextSettings: LingoDubSettings): void {
+async function handleSettingsUpdate(nextSettings: LingoDubSettings): Promise<void> {
   const prevDubbing = currentSettings?.dubbingEnabled ?? false;
+  const prevEngineType = currentSettings?.engine ?? null;
   currentSettings = { ...nextSettings };
 
   if (dubGain && audioContext) {
@@ -298,8 +363,34 @@ function handleSettingsUpdate(nextSettings: LingoDubSettings): void {
   });
 
   if (prevDubbing && !nextSettings.dubbingEnabled) {
-    dubQueue.clear();
-    applyDucking(false);
+    stopActiveDubAudio();
+  }
+
+  // Hot-swap engine if user switches between OpenAI-compatible and Gemini Live while capturing
+  if (activeEngine && prevEngineType && prevEngineType !== nextSettings.engine) {
+    stopActiveDubAudio();
+    const oldEngine = activeEngine;
+    activeEngine = null;
+    try {
+      await oldEngine.stop();
+    } catch {
+      // Ignore old engine teardown errors
+    }
+
+    const callbacks = createEngineCallbacks();
+    const nextEngine =
+      nextSettings.engine === 'gemini-live'
+        ? new GeminiLiveEngine(nextSettings, callbacks)
+        : new OpenAICompatibleEngine(nextSettings, callbacks);
+    activeEngine = nextEngine;
+
+    try {
+      await nextEngine.start();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      sendToBackground({ type: 'OFFSCREEN_STATUS', status: 'error', errorMessage: message });
+    }
+    return;
   }
 
   activeEngine?.updateSettings(nextSettings);
@@ -311,6 +402,6 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage) => {
   } else if (message.type === 'OFFSCREEN_STOP') {
     void stopCapture(true);
   } else if (message.type === 'OFFSCREEN_UPDATE_SETTINGS') {
-    handleSettingsUpdate(message.settings);
+    void handleSettingsUpdate(message.settings);
   }
 });

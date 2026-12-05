@@ -2,6 +2,15 @@
 
 All notable changes to **LingoDub** are documented in this file.
 
+## [0.1.1] - 2026-12-06
+
+### Fixed
+- Immediately silence active/scheduled TTS & Gemini Live `AudioBufferSourceNode` playback when toggling dubbing OFF or stopping capture (#1).
+- Keep active session in `running` state with a non-blocking warning pill during transient per-segment or TTS API errors so subtitles and the Popup Stop button stay intact (#2).
+- Hot-swap translation engine seamlessly in the Offscreen Document when switching between OpenAI-compatible and Gemini Live while capturing (#3).
+- Auto-reinject the Shadow DOM subtitle overlay via `chrome.tabs.onUpdated` when the captured tab reloads or navigates to another video page (#4).
+- Align ZenMux `input_audio` data-URI vs raw base64 handling, JSON-wrapped base64 WAV decoding for Gemini TTS, and leading timestamp cleanup.
+
 ## [0.1.0] - 2026-12-06
 
 ### Added

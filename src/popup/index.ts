@@ -37,7 +37,9 @@ function initPresetOptions(): void {
 function render(): void {
   if (!currentState || !currentSettings) return;
 
-  const isRunning = currentState.status !== 'idle' && currentState.status !== 'error';
+  const isRunning =
+    (currentState.status !== 'idle' && currentState.status !== 'error') ||
+    currentState.tabId !== null;
   const statusMap: Record<SessionState['status'], string> = {
     idle: '就绪',
     connecting: '连接中',
@@ -109,7 +111,9 @@ quickConfigBtn.addEventListener('click', () => chrome.runtime.openOptionsPage())
 
 toggleCaptureBtn.addEventListener('click', async () => {
   if (!currentState) return;
-  const isRunning = currentState.status !== 'idle' && currentState.status !== 'error';
+  const isRunning =
+    (currentState.status !== 'idle' && currentState.status !== 'error') ||
+    currentState.tabId !== null;
   if (isRunning) {
     const res = (await chrome.runtime.sendMessage({ type: 'STOP_CAPTURE' } satisfies RuntimeMessage)) as {
       state: SessionState;

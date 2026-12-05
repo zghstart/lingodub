@@ -160,8 +160,9 @@ export class OpenAICompatibleEngine implements TranslationEngine {
       if (!this.running || (error instanceof Error && error.name === 'AbortError')) {
         return;
       }
+      // Keep status 'running' for transient per-segment API failures so subtitles & stop controls stay alive
       const message = error instanceof Error ? error.message : String(error);
-      this.callbacks.onStatus('error', message);
+      this.callbacks.onStatus('running', message);
     }
   }
 
@@ -260,7 +261,11 @@ export class OpenAICompatibleEngine implements TranslationEngine {
 
     // Step 1: ASR transcription via /audio/transcriptions
     const formData = new FormData();
-    const audioBlob = new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
+    const wavSlice = wavBytes.buffer.slice(
+      wavBytes.byteOffset,
+      wavBytes.byteOffset + wavBytes.byteLength
+    ) as ArrayBuffer;
+    const audioBlob = new Blob([wavSlice], { type: 'audio/wav' });
     formData.append('file', audioBlob, 'segment.wav');
     formData.append('model', this.settings.asrModel.trim());
     if (this.settings.sourceLanguage && this.settings.sourceLanguage !== 'auto') {
@@ -365,9 +370,9 @@ export class OpenAICompatibleEngine implements TranslationEngine {
       if (!this.running || (error instanceof Error && error.name === 'AbortError')) {
         return;
       }
-      // Surface TTS error as non-fatal status warning while keeping subtitles alive
+      // Surface TTS failure as a non-fatal warning while keeping active subtitle session running
       const message = error instanceof Error ? error.message : String(error);
-      this.callbacks.onStatus('error', message);
+      this.callbacks.onStatus('running', message);
     }
   }
 }

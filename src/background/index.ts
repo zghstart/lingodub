@@ -4,6 +4,7 @@ import { loadSettings, saveSettings } from '../shared/storage';
 import type { LingoDubSettings, SessionState } from '../shared/types';
 
 const OFFSCREEN_PATH = 'offscreen/index.html';
+let isStarting = false;
 
 let sessionState: SessionState = {
   status: 'idle',
@@ -85,6 +86,18 @@ function updateActionBadge(): void {
 }
 
 async function startCaptureForTab(requestedTabId?: number): Promise<SessionState> {
+  if (isStarting) {
+    return sessionState;
+  }
+  isStarting = true;
+  try {
+    return await startCaptureForTabInternal(requestedTabId);
+  } finally {
+    isStarting = false;
+  }
+}
+
+async function startCaptureForTabInternal(requestedTabId?: number): Promise<SessionState> {
   const settings = await loadSettings();
 
   if (settings.engine === 'openai-compatible' && !settings.apiKey.trim()) {
@@ -241,6 +254,29 @@ async function applySettingsChange(nextSettings: LingoDubSettings): Promise<void
 chrome.tabs.onRemoved.addListener((closedTabId) => {
   if (sessionState.tabId === closedTabId) {
     void stopCaptureSession();
+  }
+});
+
+// Re-inject subtitle overlay when the captured video tab reloads or navigates to a new video page
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (
+    tabId === sessionState.tabId &&
+    changeInfo.status === 'complete' &&
+    sessionState.status !== 'idle'
+  ) {
+    void (async () => {
+      try {
+        await ensureContentScriptInjected(tabId);
+        const settings = await loadSettings();
+        await sendToTab(tabId, {
+          type: 'CONTENT_STATE',
+          state: { ...sessionState },
+          settings
+        });
+      } catch {
+        // Tab may have navigated to a restricted chrome:// URL
+      }
+    })();
   }
 });
 

@@ -199,6 +199,53 @@ describe('OpenAICompatibleEngine (ZenMux / generic gateway)', () => {
     expect(resFail.ok).toBe(false);
     expect(resFail.message).toContain('401');
   });
+
+  it('keeps status running on transient TTS failure without killing active subtitles', async () => {
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/chat/completions')) {
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: '{"source":"Hi","translation":"你好"}' } }]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.endsWith('/audio/speech')) {
+        return new Response('TTS temporary 502', { status: 502 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const settings: LingoDubSettings = {
+      ...DEFAULT_SETTINGS,
+      apiBaseUrl: 'https://zenmux.ai/api/v1',
+      apiKey: 'sk-test',
+      dubbingEnabled: true,
+      ttsProvider: 'openai-compatible',
+      vadSilenceMs: 300,
+      vadMinSpeechMs: 300,
+      vadThreshold: 0.02
+    };
+
+    const col = createCollectorCallbacks();
+    const engine = new OpenAICompatibleEngine(settings, col.callbacks, mockFetch);
+    await engine.start();
+
+    for (let i = 0; i < 5; i++) engine.pushAudioFrame(makeAudioChunk(1600, 0.3));
+    for (let i = 0; i < 4; i++) engine.pushAudioFrame(makeAudioChunk(1600, 0.0));
+
+    await engine.waitUntilIdle();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(col.subtitles).toHaveLength(1);
+    expect(col.subtitles[0].translation).toBe('你好');
+    const ttsWarn = col.statuses.find((s) => s.error?.includes('TTS 配音报错 (502)'));
+    expect(ttsWarn).toBeDefined();
+    expect(ttsWarn?.status).toBe('running');
+
+    await engine.stop();
+  });
 });
 
 describe('GeminiLiveEngine (WebSocket)', () => {

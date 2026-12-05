@@ -63,6 +63,23 @@ describe('SubtitleOverlayController', () => {
     expect(shadow.querySelector('.ld-source')).toBeNull();
     expect(shadow.querySelector('.ld-translation')?.textContent).toBe('你好世界');
 
+    // Non-fatal warning while running keeps visible subtitles and renders warning pill
+    overlay.updateState(
+      {
+        status: 'running',
+        tabId: 1,
+        engine: 'openai-compatible',
+        dubbingEnabled: true,
+        subtitleMode: 'target-only',
+        latencyMs: 1200,
+        segmentsProcessed: 1,
+        errorMessage: 'TTS 配音报错 (502)'
+      },
+      { ...DEFAULT_SETTINGS, subtitleMode: 'target-only', dubbingEnabled: true }
+    );
+    expect(shadow.querySelector('.ld-translation')?.textContent).toBe('你好世界');
+    expect(shadow.querySelector('.ld-warning-pill')?.textContent).toBe('TTS 配音报错 (502)');
+
     overlay.destroy();
   });
 

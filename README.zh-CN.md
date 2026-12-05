@@ -63,7 +63,13 @@ flowchart LR
 
 ## 快速上手
 
-### 1. 本地构建
+### 方式一：直接下载预构建安装包（最省事，无需安装 Node.js）
+
+1. 前往 **[GitHub Releases](https://github.com/zghstart/lingodub/releases/latest)** 下载最新的 `lingodub-v*-chrome.zip` 并解压。
+2. 在 Chrome / Edge / Brave / Arc 地址栏打开 `chrome://extensions/`，开启右上角 **开发者模式**。
+3. 点击 **加载已解压的扩展程序**，选择刚才解压出来的文件夹即可。
+
+### 方式二：从源码本地构建
 
 环境要求：**Node.js 20+** 与 **npm**。
 

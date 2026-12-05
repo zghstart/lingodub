@@ -88,4 +88,30 @@ describe('DubAudioQueue', () => {
     await new Promise((r) => setTimeout(r, 25));
     expect(played).toEqual(['fresh']);
   });
+
+  it('invokes active item cancel() and immediately releases ducking on clear()', async () => {
+    const duckStates: boolean[] = [];
+    let cancelled = false;
+
+    const queue = new DubAudioQueue({
+      duckReleaseDelayMs: 500,
+      onDuckChange: (d) => duckStates.push(d)
+    });
+
+    queue.enqueue({
+      id: 'active-clip',
+      enqueuedAt: Date.now(),
+      play: () => new Promise<void>(() => { /* hangs until cancelled */ }),
+      cancel: () => {
+        cancelled = true;
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 10));
+    expect(duckStates).toEqual([true]);
+
+    queue.clear();
+    expect(cancelled).toBe(true);
+    expect(duckStates).toEqual([true, false]);
+  });
 });

@@ -63,7 +63,13 @@ flowchart LR
 
 ## Quick Start
 
-### 1. Build from Source
+### Option A: Download Pre-Built Extension (Fastest — No Node.js Required)
+
+1. Download the latest `lingodub-v*-chrome.zip` from **[GitHub Releases](https://github.com/zghstart/lingodub/releases/latest)** and unzip it.
+2. Open `chrome://extensions/` in Chrome, Edge, Brave, or Arc and enable **Developer mode**.
+3. Click **Load unpacked** and select the unzipped folder.
+
+### Option B: Build from Source
 
 Requirements: **Node.js 20+** and **npm**.
 
