@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LingoDub</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon32.png" alt="LingoDub" class="logo" />
+          <div>
+            <div class="title">LingoDub</div>
+            <div class="subtitle">AI 实时字幕与同声传译</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="statusBadge" class="badge idle">就绪</span>
+          <button id="openOptionsBtn" class="icon-btn" title="打开设置">⚙</button>
+        </div>
+      </header>
+
+      <div id="apiWarning" class="alert hidden">
+        <span id="apiWarningText">尚未填写 API Key，请先完成配置。</span>
+        <button id="quickConfigBtn" class="link-btn">去配置 →</button>
+      </div>
+
+      <div id="errorBanner" class="alert error hidden"></div>
+
+      <button id="toggleCaptureBtn" class="primary-btn">
+        <span class="btn-dot"></span>
+        <span id="toggleCaptureLabel">开始实时翻译当前视频</span>
+      </button>
+
+      <section class="card">
+        <div class="row">
+          <div class="row-label">
+            <span class="label-title">AI 中文同声传译配音</span>
+            <span class="label-desc">开启后自动压低视频原声</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dubbingToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="row">
+          <span class="label-title">字幕显示</span>
+          <div class="segmented">
+            <button id="modeBilingualBtn" class="seg-btn active" type="button">双语</button>
+            <button id="modeTargetBtn" class="seg-btn" type="button">仅译文</button>
+          </div>
+        </div>
+
+        <div class="row slider-row">
+          <div class="row-between">
+            <span class="label-title">配音时原声音量</span>
+            <span id="duckingVal" class="mono">18%</span>
+          </div>
+          <input id="duckingRange" type="range" min="0" max="100" step="2" value="18" />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="field">
+          <label for="presetSelect">快捷方案预设</label>
+          <select id="presetSelect"></select>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">当前引擎</span>
+            <span id="engineValue" class="stat-val">-</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">响应延迟</span>
+            <span id="latencyValue" class="stat-val">-</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">已翻译</span>
+            <span id="segmentsValue" class="stat-val">0 句</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>

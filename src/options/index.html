@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LingoDub 设置</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="topbar">
+        <div class="brand">
+          <img src="../icons/icon48.png" alt="LingoDub" class="logo" />
+          <div>
+            <h1>LingoDub 设置</h1>
+            <p class="sub">实时网页视频 AI 双语字幕与同声传译 · 支持 ZenMux / OpenAI 兼容网关 / Gemini Live</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="resetBtn" class="btn secondary" type="button">恢复默认</button>
+          <button id="saveBtn" class="btn primary" type="button">保存配置</button>
+        </div>
+      </header>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- 1. Presets -->
+      <section class="panel">
+        <h2>一键方案预设</h2>
+        <p class="hint">点击任意方案自动填充推荐的 Base URL 与模型名称（不会清空已填写的 API Key）。</p>
+        <div id="presetGrid" class="preset-grid"></div>
+      </section>
+
+      <!-- 2. Engine & API -->
+      <section class="panel">
+        <h2>翻译引擎与 API 凭证</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="engineSelect">核心引擎</label>
+            <select id="engineSelect">
+              <option value="openai-compatible">OpenAI 兼容网关（ZenMux / OpenRouter / 自建代理）</option>
+              <option value="gemini-live">Google AI Studio · Gemini Live 直连（WebSocket）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pipelineModeSelect">处理模式（OpenAI 兼容引擎）</label>
+            <select id="pipelineModeSelect">
+              <option value="direct-audio">音频直译（推荐：单次调用直接出原文+中文）</option>
+              <option value="asr-then-llm">两段式（ASR 语音转写 → LLM 上下文翻译）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="openaiSection" class="sub-panel">
+          <div class="grid-2">
+            <div class="field">
+              <label for="apiBaseUrl">API Base URL</label>
+              <input id="apiBaseUrl" type="url" placeholder="https://zenmux.ai/api/v1" />
+            </div>
+            <div class="field">
+              <label for="apiKey">API Key</label>
+              <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="directAudioFields" class="grid-2">
+            <div class="field">
+              <label for="directAudioModel">音频直译模型（支持 input_audio）</label>
+              <input id="directAudioModel" type="text" placeholder="qwen/qwen3.8-omni-flash" />
+              <span class="micro">ZenMux 推荐：<code>qwen/qwen3.8-omni-flash</code>、<code>google/gemini-3.8-flash</code></span>
+            </div>
+          </div>
+
+          <div id="asrLlmFields" class="grid-2 hidden">
+            <div class="field">
+              <label for="asrModel">ASR 语音转写模型（/audio/transcriptions）</label>
+              <input id="asrModel" type="text" placeholder="bytedance/doubao-seed-asr-2.0" />
+              <span class="micro">ZenMux 推荐：<code>bytedance/doubao-seed-asr-2.0</code>、<code>openai/gpt-transcribe</code></span>
+            </div>
+            <div class="field">
+              <label for="llmModel">文本翻译模型（/chat/completions）</label>
+              <input id="llmModel" type="text" placeholder="qwen/qwen3.8-flash" />
+            </div>
+          </div>
+
+          <div class="inline-actions">
+            <button id="testConnBtn" class="btn secondary" type="button">测试网关连接</button>
+            <span id="testConnResult" class="test-result"></span>
+          </div>
+        </div>
+
+        <div id="geminiSection" class="sub-panel hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label for="geminiApiKey">Google AI Studio API Key</label>
+              <input id="geminiApiKey" type="password" placeholder="AIza..." autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="geminiLiveModel">Gemini Live 模型</label>
+              <input id="geminiLiveModel" type="text" placeholder="gemini-3.5-live-translate-preview" />
+              <span class="micro">推荐：<code>gemini-3.5-live-translate-preview</code>（专用同传）或 <code>gemini-3.8-live</code></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Dubbing & Audio Mixing -->
+      <section class="panel">
+        <h2>AI 语音同声传译与混音</h2>
+        <div class="grid-3">
+          <div class="field">
+            <label for="dubbingEnabled">默认开启同声传译配音</label>
+            <select id="dubbingEnabled">
+              <option value="false">否（默认仅字幕，随时可一键开启）</option>
+              <option value="true">是（启动即同步播报中文语音）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ttsProvider">配音语音合成渠道（OpenAI 网关模式）</label>
+            <select id="ttsProvider">
+              <option value="openai-compatible">OpenAI 兼容 TTS API（/audio/speech）</option>
+              <option value="browser-speech">浏览器本地免费语音（SpeechSynthesis）</option>
+              <option value="off">关闭配音</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="adaptiveCatchUp">防音画漂移自动追赶加速</label>
+            <select id="adaptiveCatchUp">
+              <option value="true">开启（推荐：队列积压时自动 1.12x~1.35x 加速）</option>
+              <option value="false">关闭</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="ttsApiFields" class="sub-panel">
+          <div class="grid-3">
+            <div class="field">
+              <label for="ttsModel">TTS 模型</label>
+              <input id="ttsModel" type="text" placeholder="bytedance/doubao-seed-tts-3.0" />
+              <span class="micro">推荐：<code>bytedance/doubao-seed-tts-3.0</code>、<code>google/gemini-3.8-flash-lite-tts</code></span>
+            </div>
+            <div class="field">
+              <label for="ttsVoice">音色（Voice）</label>
+              <input id="ttsVoice" type="text" placeholder="alloy" />
+            </div>
+            <div class="field">
+              <label for="ttsSpeed">基础语速（<span id="ttsSpeedVal">1.05x</span>）</label>
+              <input id="ttsSpeed" type="range" min="0.8" max="1.4" step="0.05" value="1.05" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="ttsBaseUrl">独立 TTS Base URL（留空则复用主网关）</label>
+              <input id="ttsBaseUrl" type="url" placeholder="留空默认复用上方 API Base URL" />
+            </div>
+            <div class="field">
+              <label for="ttsApiKey">独立 TTS API Key（留空则复用主 Key）</label>
+              <input id="ttsApiKey" type="password" placeholder="留空默认复用上方 API Key" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="duckingVolume">AI 说话时原视频音量（<span id="duckingVolumeVal">18%</span>）</label>
+            <input id="duckingVolume" type="range" min="0" max="100" step="2" value="18" />
+          </div>
+          <div class="field">
+            <label for="dubVolume">AI 同传配音音量（<span id="dubVolumeVal">100%</span>）</label>
+            <input id="dubVolume" type="range" min="20" max="150" step="5" value="100" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Language & Glossary -->
+      <section class="panel">
+        <h2>语言、上下文词表与断句调优</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="sourceLanguage">视频源语言</label>
+            <select id="sourceLanguage"></select>
+          </div>
+          <div class="field">
+            <label for="targetLanguage">目标翻译语言</label>
+            <select id="targetLanguage"></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="glossary">专有名词词表（可选，每行一条）</label>
+            <textarea id="glossary" rows="3" placeholder="例如：&#10;Kubernetes -> Kubernetes（保留原文）&#10;Zero-shot -> 零样本"></textarea>
+          </div>
+          <div class="field">
+            <label for="customPrompt">附加风格指令（可选）</label>
+            <textarea id="customPrompt" rows="3" placeholder="例如：口语自然、符合日剧对话风格、尽量简短"></textarea>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="vadSilenceMs">静音断句时长（<span id="vadSilenceVal">550 ms</span>）</label>
+            <input id="vadSilenceMs" type="range" min="300" max="1200" step="50" value="550" />
+          </div>
+          <div class="field">
+            <label for="vadMaxSegmentMs">最长单句切片（<span id="vadMaxSegmentVal">6.5 s</span>）</label>
+            <input id="vadMaxSegmentMs" type="range" min="3500" max="12000" step="500" value="6500" />
+          </div>
+          <div class="field">
+            <label for="vadThreshold">人声检测灵敏度阈值（<span id="vadThresholdVal">0.015</span>）</label>
+            <input id="vadThreshold" type="range" min="0.005" max="0.05" step="0.001" value="0.015" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Subtitle Appearance -->
+      <section class="panel">
+        <h2>字幕外观与实时预览</h2>
+        <div class="grid-3">
+          <div class="field">
+            <label for="subtitleMode">默认字幕模式</label>
+            <select id="subtitleMode">
+              <option value="bilingual">双语（原文 + 译文）</option>
+              <option value="target-only">仅译文</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="subtitleFontSize">字号（<span id="subtitleFontSizeVal">20 px</span>）</label>
+            <input id="subtitleFontSize" type="range" min="14" max="34" step="1" value="20" />
+          </div>
+          <div class="field">
+            <label for="subtitleOpacity">背景透明度（<span id="subtitleOpacityVal">82%</span>）</label>
+            <input id="subtitleOpacity" type="range" min="30" max="100" step="2" value="82" />
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <div id="subtitlePreview" class="preview-pill">
+            <div id="previewSource" class="preview-source">今日はとても面白いAI技術を紹介します。</div>
+            <div id="previewTranslation" class="preview-translation">今天给大家介绍一项非常有趣的 AI 技术。</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./options.js"></script>
+  </body>
+</html>
