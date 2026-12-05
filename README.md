@@ -12,6 +12,25 @@ Watch foreign-language videos (Japanese, English, Korean, etc.) on **any website
 
 ---
 
+## Screenshots
+
+![LingoDub Live Bilingual Subtitle Overlay](docs/screenshots/subtitle-overlay.png)
+
+<table>
+  <tr>
+    <td width="34%" align="center" valign="top">
+      <img src="docs/screenshots/popup.png" alt="LingoDub Popup Controls" width="280" />
+      <br /><sub><b>Popup Quick Controls</b></sub>
+    </td>
+    <td width="66%" align="center" valign="top">
+      <img src="docs/screenshots/options.png" alt="LingoDub Settings & One-Click Presets" />
+      <br /><sub><b>Settings Page & One-Click Presets (ZenMux / Gemini Live)</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Key Features
 
 - **Works on Any Video Site**: Uses Chrome's native `tabCapture` API to capture active tab audio directly — works on YouTube, Twitch, Bilibili, Coursera, anime sites, podcasts, and uncaptioned streams with zero local backend required.

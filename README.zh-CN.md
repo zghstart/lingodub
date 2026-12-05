@@ -12,6 +12,25 @@
 
 ---
 
+## 效果预览
+
+![LingoDub 实时双语字幕与同声传译悬浮窗](docs/screenshots/subtitle-overlay.png)
+
+<table>
+  <tr>
+    <td width="34%" align="center" valign="top">
+      <img src="docs/screenshots/popup.png" alt="LingoDub 快捷控制面板" width="280" />
+      <br /><sub><b>快捷控制面板（实时开关同传 / 双语 / 原声压低）</b></sub>
+    </td>
+    <td width="66%" align="center" valign="top">
+      <img src="docs/screenshots/options.png" alt="LingoDub 一键预设与设置页" />
+      <br /><sub><b>设置页与一键预设（ZenMux / Gemini Live / 自定义网关）</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 核心特性
 
 - **不挑网站，任意网页视频通吃**：基于 Chrome 原生 `tabCapture` 捕获标签页音频，支持 YouTube、Twitch、B站、Coursera、小众生肉视频站及直播。
