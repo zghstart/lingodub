@@ -1,7 +1,7 @@
 import type { LingoDubSettings, PresetConfig } from './types';
 
 export const DEFAULT_SETTINGS: LingoDubSettings = {
-  presetId: 'zenmux-qwen-omni-doubao',
+  presetId: 'zenmux-gemini-lite-fast',
   engine: 'openai-compatible',
 
   targetLanguage: 'zh-CN',
@@ -10,14 +10,14 @@ export const DEFAULT_SETTINGS: LingoDubSettings = {
   apiBaseUrl: 'https://zenmux.ai/api/v1',
   apiKey: '',
   pipelineMode: 'direct-audio',
-  directAudioModel: 'qwen/qwen3.8-omni-flash',
-  asrModel: 'bytedance/doubao-seed-asr-2.0',
+  directAudioModel: 'google/gemini-3.5-flash-lite',
+  asrModel: 'openai/gpt-transcribe',
   llmModel: 'qwen/qwen3.8-flash',
 
   dubbingEnabled: false,
   ttsProvider: 'openai-compatible',
-  ttsModel: 'bytedance/doubao-seed-tts-3.0',
-  ttsVoice: 'alloy',
+  ttsModel: 'google/gemini-3.8-flash-lite-tts',
+  ttsVoice: 'Aoede',
   ttsSpeed: 1.05,
   ttsBaseUrl: '',
   ttsApiKey: '',
@@ -46,52 +46,49 @@ export const DEFAULT_SETTINGS: LingoDubSettings = {
 
 export const PRESETS: PresetConfig[] = [
   {
-    id: 'zenmux-qwen-omni-doubao',
-    name: 'ZenMux · Qwen3.8 Omni 直译 + 豆包 3.0 同传',
-    description: '性价比最高。单次音频直译英/日语并附带上下文，配音采用豆包 3.0 中文语音。',
-    badge: '推荐',
+    id: 'zenmux-gemini-lite-fast',
+    name: 'ZenMux · Gemini 3.5 Flash-Lite 极速直译 + Gemini TTS',
+    description: '实测综合首选（~2.8s 响应）。英/日语精准直译，配合 Gemini 3.8 Flash-Lite TTS 自然中文同传。',
+    badge: '实测推荐',
     patch: {
-      presetId: 'zenmux-qwen-omni-doubao',
+      presetId: 'zenmux-gemini-lite-fast',
       engine: 'openai-compatible',
       apiBaseUrl: 'https://zenmux.ai/api/v1',
       pipelineMode: 'direct-audio',
-      directAudioModel: 'qwen/qwen3.8-omni-flash',
-      ttsProvider: 'openai-compatible',
-      ttsModel: 'bytedance/doubao-seed-tts-3.0',
-      ttsVoice: 'alloy'
-    }
-  },
-  {
-    id: 'zenmux-gemini-flash',
-    name: 'ZenMux · Gemini 3.8 Flash 直译 + Gemini TTS',
-    description: '英美俚语与日语口语理解极强，适合影视剧、访谈和深度播客。',
-    badge: '高精准',
-    patch: {
-      presetId: 'zenmux-gemini-flash',
-      engine: 'openai-compatible',
-      apiBaseUrl: 'https://zenmux.ai/api/v1',
-      pipelineMode: 'direct-audio',
-      directAudioModel: 'google/gemini-3.8-flash',
+      directAudioModel: 'google/gemini-3.5-flash-lite',
       ttsProvider: 'openai-compatible',
       ttsModel: 'google/gemini-3.8-flash-lite-tts',
       ttsVoice: 'Aoede'
     }
   },
   {
-    id: 'zenmux-asr-llm',
-    name: 'ZenMux · 豆包 ASR + Qwen 精翻 + 豆包 TTS',
-    description: '经典两段式流水线，适合需要极高识别准确率或自由替换任意纯文本大模型的场景。',
-    badge: '两段式',
+    id: 'zenmux-gemini-flash-hq',
+    name: 'ZenMux · Gemini 3.8 Flash 精翻 + Gemini TTS',
+    description: '英美俚语与日语口语理解更细腻，适合影视剧、深度访谈和复杂语境。',
+    badge: '高精准',
     patch: {
-      presetId: 'zenmux-asr-llm',
+      presetId: 'zenmux-gemini-flash-hq',
       engine: 'openai-compatible',
       apiBaseUrl: 'https://zenmux.ai/api/v1',
-      pipelineMode: 'asr-then-llm',
-      asrModel: 'bytedance/doubao-seed-asr-2.0',
-      llmModel: 'qwen/qwen3.8-flash',
+      pipelineMode: 'direct-audio',
+      directAudioModel: 'google/gemini-3.8-flash',
       ttsProvider: 'openai-compatible',
-      ttsModel: 'bytedance/doubao-seed-tts-3.0',
-      ttsVoice: 'alloy'
+      ttsModel: 'google/gemini-3.8-flash-tts',
+      ttsVoice: 'Kore'
+    }
+  },
+  {
+    id: 'zenmux-qwen-omni',
+    name: 'ZenMux · Qwen3.8 Omni 经济直译 + 免费本地同传',
+    description: '超低单价音频直译模型，搭配浏览器内置语音合成实现零额外 TTS 费用同传。',
+    badge: '超省钱',
+    patch: {
+      presetId: 'zenmux-qwen-omni',
+      engine: 'openai-compatible',
+      apiBaseUrl: 'https://zenmux.ai/api/v1',
+      pipelineMode: 'direct-audio',
+      directAudioModel: 'qwen/qwen3.8-omni-flash',
+      ttsProvider: 'browser-speech'
     }
   },
   {
@@ -108,13 +105,15 @@ export const PRESETS: PresetConfig[] = [
   {
     id: 'custom-openai',
     name: '自定义 OpenAI 兼容网关',
-    description: '自由接入 OpenRouter、硅基流动、One-API 或本地代理，支持浏览器自带语音免费配音。',
+    description: '自由接入 OpenRouter、硅基流动、One-API 或本地代理，支持标准音频直译或 ASR+LLM。',
     badge: '通用',
     patch: {
       presetId: 'custom-openai',
       engine: 'openai-compatible',
       pipelineMode: 'direct-audio',
-      ttsProvider: 'browser-speech'
+      ttsProvider: 'openai-compatible',
+      ttsModel: 'tts-1',
+      ttsVoice: 'alloy'
     }
   }
 ];

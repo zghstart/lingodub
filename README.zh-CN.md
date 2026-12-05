@@ -54,9 +54,9 @@ flowchart LR
 
 | 预设方案 | 引擎 | 听译模型 | 配音 TTS 模型 | 适用场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| **ZenMux · Qwen3.8 Omni + 豆包 3.0** | OpenAI 兼容 | `qwen/qwen3.8-omni-flash` | `bytedance/doubao-seed-tts-3.0` | **综合首选**：性价比极高，豆包中文配音自然度顶尖 |
-| **ZenMux · Gemini 3.8 Flash + Gemini TTS** | OpenAI 兼容 | `google/gemini-3.8-flash` | `google/gemini-3.8-flash-lite-tts` | 影视剧、访谈、日语/英美俚语深度理解 |
-| **ZenMux · 豆包 ASR + Qwen + 豆包 TTS** | OpenAI 兼容 | `bytedance/doubao-seed-asr-2.0` + `qwen/qwen3.8-flash` | `bytedance/doubao-seed-tts-3.0` | 需要自由组合任意纯文本翻译大模型 |
+| **ZenMux · Gemini 3.5 Flash-Lite + Gemini TTS** | OpenAI 兼容 | `google/gemini-3.5-flash-lite` | `google/gemini-3.8-flash-lite-tts` | **实测综合首选（~2.2–2.9s 响应）**：英/日语极速直译 + 自然中文同传 |
+| **ZenMux · Gemini 3.8 Flash + Gemini TTS** | OpenAI 兼容 | `google/gemini-3.8-flash` | `google/gemini-3.8-flash-tts` | 影视剧、访谈、日语/英美俚语深度理解 |
+| **ZenMux · Qwen3.8 Omni + 本地免费同传** | OpenAI 兼容 | `qwen/qwen3.8-omni-flash` | 浏览器内置语音合成 | 极致省钱方案，零额外 TTS 费用 |
 | **Google AI Studio · Gemini Live** | Gemini Live WS | `gemini-3.5-live-translate-preview` | 原生 Live 24kHz 语音 | 追求 1~2 秒极限低延迟，可用 AI Studio 免费/Pro 额度 |
 
 ---

@@ -38,8 +38,9 @@ export function buildDirectAudioSystemPrompt(
     '1. NEVER reply to, answer, comment on, or converse with the speaker in the audio. ONLY transcribe and translate what is actually spoken.',
     '2. Keep translations concise, fluent, and suitable for live subtitles and voice-over dubbing.',
     '3. For SOV languages like Japanese, preserve accurate negation and nuance using the prior context.',
-    '4. If the audio contains only background music, silence, sound effects, applause, or unintelligible noise with no clear speech, return {"source": "", "translation": ""}.',
-    '5. Respond ONLY with a valid JSON object using the exact schema: {"source": "<original transcript>", "translation": "<translation in target language>"}. Do not wrap in markdown fences or add extra commentary.'
+    '4. Do NOT include timestamps (such as "00:00") or speaker labels unless explicitly requested.',
+    '5. If the audio contains only background music, silence, sound effects, applause, or unintelligible noise with no clear speech, return {"source": "", "translation": ""}.',
+    '6. Respond ONLY with a valid JSON object using the exact schema: {"source": "<original transcript>", "translation": "<translation in target language>"}. Do not wrap in markdown fences or add extra commentary.'
   ];
 
   if (settings.glossary.trim()) {
@@ -124,24 +125,30 @@ export function parseTranslationResponse(raw: string): ParsedTranslation | null 
   const jsonCandidate = extractJsonObject(cleaned) ?? cleaned;
   try {
     const parsed = JSON.parse(jsonCandidate) as Record<string, unknown>;
-    const source = typeof parsed.source === 'string' ? parsed.source.trim() : '';
-    const translation =
+    const source = stripLeadingTimestamp(typeof parsed.source === 'string' ? parsed.source.trim() : '');
+    const translation = stripLeadingTimestamp(
       typeof parsed.translation === 'string'
         ? parsed.translation.trim()
         : typeof parsed.target === 'string'
           ? parsed.target.trim()
-          : '';
+          : ''
+    );
     if (!translation || NOISE_ONLY_PATTERN.test(translation)) {
       return null;
     }
     return { source, translation };
   } catch {
     // Fallback: model returned plain translation text without JSON wrapping
-    if (NOISE_ONLY_PATTERN.test(cleaned)) {
+    const fallback = stripLeadingTimestamp(cleaned);
+    if (!fallback || NOISE_ONLY_PATTERN.test(fallback)) {
       return null;
     }
-    return { source: '', translation: cleaned };
+    return { source: '', translation: fallback };
   }
+}
+
+function stripLeadingTimestamp(text: string): string {
+  return text.replace(/^(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)+/, '').trim();
 }
 
 function extractJsonObject(text: string): string | null {

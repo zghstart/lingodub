@@ -176,6 +176,11 @@ async function startCaptureForTab(requestedTabId?: number): Promise<SessionState
       tabId: null,
       errorMessage: msg
     };
+    await sendToTab(targetTabId, {
+      type: 'CONTENT_STATE',
+      state: { ...sessionState },
+      settings
+    });
     broadcastState(settings);
     return sessionState;
   }

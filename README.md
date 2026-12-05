@@ -54,9 +54,9 @@ flowchart LR
 
 | Preset | Engine | Translation Model | Dubbing TTS Model | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **ZenMux · Qwen3.8 Omni + Doubao 3.0** | OpenAI-Compatible | `qwen/qwen3.8-omni-flash` | `bytedance/doubao-seed-tts-3.0` | Best overall value & natural Chinese dubbing |
-| **ZenMux · Gemini 3.8 Flash + Gemini TTS** | OpenAI-Compatible | `google/gemini-3.8-flash` | `google/gemini-3.8-flash-lite-tts` | Idioms, movies, interviews & Japanese nuance |
-| **ZenMux · Doubao ASR + Qwen + Doubao TTS** | OpenAI-Compatible | `bytedance/doubao-seed-asr-2.0` + `qwen/qwen3.8-flash` | `bytedance/doubao-seed-tts-3.0` | Modular ASR + custom LLM setups |
+| **ZenMux · Gemini 3.5 Flash-Lite + Gemini TTS** | OpenAI-Compatible | `google/gemini-3.5-flash-lite` | `google/gemini-3.8-flash-lite-tts` | **Live-verified default (~2.2–2.9s)**: fast EN/JA translation + natural Chinese dubbing |
+| **ZenMux · Gemini 3.8 Flash + Gemini TTS** | OpenAI-Compatible | `google/gemini-3.8-flash` | `google/gemini-3.8-flash-tts` | Idioms, movies, interviews & nuanced Japanese/English |
+| **ZenMux · Qwen3.8 Omni + Browser Speech** | OpenAI-Compatible | `qwen/qwen3.8-omni-flash` | Free Browser SpeechSynthesis | Lowest-cost subtitles & zero-cost local TTS |
 | **Google AI Studio · Gemini Live** | Gemini Live WS | `gemini-3.5-live-translate-preview` | Native Live 24kHz audio | Lowest latency (1–2s) live streams & talks |
 
 ---

@@ -46,9 +46,15 @@ describe('translation prompt & parser', () => {
     });
   });
 
-  it('returns null for silence/music-only markers and falls back for plain text', () => {
+  it('returns null for silence/music-only markers, strips leading timestamps, and falls back for plain text', () => {
     expect(parseTranslationResponse('{"source":"","translation":""}')).toBeNull();
     expect(parseTranslationResponse('{"source":"[Music]","translation":"[音乐]"}')).toBeNull();
+    expect(
+      parseTranslationResponse('{"source":"00:00 This is a quick test.","translation":"00:00 这是一个快速测试。"}')
+    ).toEqual({
+      source: 'This is a quick test.',
+      translation: '这是一个快速测试。'
+    });
     expect(parseTranslationResponse('这是一句直接返回的中文译文')).toEqual({
       source: '',
       translation: '这是一句直接返回的中文译文'

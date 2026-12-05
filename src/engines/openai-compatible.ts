@@ -4,7 +4,7 @@ import {
   buildTextTranslationSystemPrompt,
   parseTranslationResponse
 } from '../core/translation-prompt';
-import { encodePcm16ToWav, uint8ToBase64 } from '../core/wav';
+import { base64ToUint8, encodePcm16ToWav, uint8ToBase64 } from '../core/wav';
 import { normalizeBaseUrl } from '../shared/storage';
 import type { LingoDubSettings, TranslationTurn } from '../shared/types';
 import type { ConnectionTestResult, EngineCallbacks, TranslationEngine } from './types';
@@ -170,10 +170,56 @@ export class OpenAICompatibleEngine implements TranslationEngine {
     signal?: AbortSignal
   ): Promise<TranslationTurn | null> {
     const baseUrl = normalizeBaseUrl(this.settings.apiBaseUrl);
+    const model = this.settings.directAudioModel.trim();
     const base64Audio = uint8ToBase64(wavBytes);
     const systemPrompt = buildDirectAudioSystemPrompt(this.settings, this.contextHistory);
 
-    const response = await this.fetchFn(`${baseUrl}/chat/completions`, {
+    const preferDataUri = shouldUseAudioDataUri(model);
+    let response = await this.postDirectAudioRequest(
+      baseUrl,
+      model,
+      systemPrompt,
+      preferDataUri ? `data:audio/wav;base64,${base64Audio}` : base64Audio,
+      signal
+    );
+
+    // Auto-fallback between raw base64 and data URI if a third-party gateway expects the other format
+    if (!response.ok && response.status === 400) {
+      const errDetail = await safeReadErrorText(response);
+      const needsFlip = /url|inline_data|base64|data:/i.test(errDetail);
+      if (needsFlip) {
+        response = await this.postDirectAudioRequest(
+          baseUrl,
+          model,
+          systemPrompt,
+          preferDataUri ? base64Audio : `data:audio/wav;base64,${base64Audio}`,
+          signal
+        );
+      } else {
+        throw new Error(`直译接口报错 (${response.status}): ${errDetail}`);
+      }
+    }
+
+    if (!response.ok) {
+      const detail = await safeReadErrorText(response);
+      throw new Error(`直译接口报错 (${response.status}): ${detail}`);
+    }
+
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const rawContent = data.choices?.[0]?.message?.content ?? '';
+    return parseTranslationResponse(rawContent);
+  }
+
+  private async postDirectAudioRequest(
+    baseUrl: string,
+    model: string,
+    systemPrompt: string,
+    audioDataField: string,
+    signal?: AbortSignal
+  ): Promise<Response> {
+    return this.fetchFn(`${baseUrl}/chat/completions`, {
       method: 'POST',
       signal,
       headers: {
@@ -181,7 +227,7 @@ export class OpenAICompatibleEngine implements TranslationEngine {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: this.settings.directAudioModel.trim(),
+        model,
         temperature: 0.2,
         messages: [
           { role: 'system', content: systemPrompt },
@@ -195,7 +241,7 @@ export class OpenAICompatibleEngine implements TranslationEngine {
               {
                 type: 'input_audio',
                 input_audio: {
-                  data: base64Audio,
+                  data: audioDataField,
                   format: 'wav'
                 }
               }
@@ -204,17 +250,6 @@ export class OpenAICompatibleEngine implements TranslationEngine {
         ]
       })
     });
-
-    if (!response.ok) {
-      const detail = await safeReadErrorText(response);
-      throw new Error(`直译接口报错 (${response.status}): ${detail}`);
-    }
-
-    const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const rawContent = data.choices?.[0]?.message?.content ?? '';
-    return parseTranslationResponse(rawContent);
   }
 
   private async runAsrThenLlm(
@@ -293,8 +328,20 @@ export class OpenAICompatibleEngine implements TranslationEngine {
 
     const baseUrl = normalizeBaseUrl(this.settings.ttsBaseUrl || this.settings.apiBaseUrl);
     const apiKey = (this.settings.ttsApiKey || this.settings.apiKey).trim();
+    const ttsModel = this.settings.ttsModel.trim();
+    const isGeminiTts = /gemini.*tts/i.test(ttsModel);
 
     try {
+      const bodyPayload: Record<string, unknown> = {
+        model: ttsModel,
+        input: text,
+        voice: this.settings.ttsVoice.trim() || (isGeminiTts ? 'Aoede' : 'alloy'),
+        response_format: isGeminiTts ? 'pcm' : 'mp3'
+      };
+      if (!isGeminiTts) {
+        bodyPayload.speed = this.settings.ttsSpeed;
+      }
+
       const res = await this.fetchFn(`${baseUrl}/audio/speech`, {
         method: 'POST',
         signal,
@@ -302,13 +349,7 @@ export class OpenAICompatibleEngine implements TranslationEngine {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          model: this.settings.ttsModel.trim(),
-          input: text,
-          voice: this.settings.ttsVoice.trim() || 'alloy',
-          speed: this.settings.ttsSpeed,
-          response_format: 'mp3'
-        })
+        body: JSON.stringify(bodyPayload)
       });
 
       if (!res.ok) {
@@ -316,7 +357,7 @@ export class OpenAICompatibleEngine implements TranslationEngine {
         throw new Error(`TTS 配音报错 (${res.status}): ${detail}`);
       }
 
-      const audioBuffer = await res.arrayBuffer();
+      const audioBuffer = await extractAudioArrayBuffer(res);
       if (this.running && audioBuffer.byteLength > 0) {
         this.callbacks.onEncodedDubAudio(audioBuffer, id);
       }
@@ -384,4 +425,25 @@ async function safeReadErrorText(response: Response): Promise<string> {
   } catch {
     return response.statusText || 'Unknown error';
   }
+}
+
+export function shouldUseAudioDataUri(model: string): boolean {
+  return /^(qwen|xiaomi)\//i.test(model.trim());
+}
+
+/**
+ * Supports both standard OpenAI binary audio responses (`audio/mpeg`, `audio/wav`)
+ * and JSON-wrapped base64 WAV/audio responses (used by ZenMux Gemini TTS endpoints).
+ */
+export async function extractAudioArrayBuffer(response: Response): Promise<ArrayBuffer> {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const json = (await response.json()) as { audio?: string; data?: string };
+    const b64Raw = (json.audio ?? json.data ?? '').trim();
+    if (!b64Raw) return new ArrayBuffer(0);
+    const b64 = b64Raw.replace(/^data:[^;]+;base64,/, '');
+    const bytes = base64ToUint8(b64);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  }
+  return response.arrayBuffer();
 }

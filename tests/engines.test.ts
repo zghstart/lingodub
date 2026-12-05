@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GeminiLiveEngine, type WebSocketLike } from '../src/engines/gemini-live';
 import {
+  extractAudioArrayBuffer,
   OpenAICompatibleEngine,
+  shouldUseAudioDataUri,
   testOpenAICompatibleConnection
 } from '../src/engines/openai-compatible';
 import type { EngineCallbacks } from '../src/engines/types';
@@ -62,8 +64,12 @@ describe('OpenAICompatibleEngine (ZenMux / generic gateway)', () => {
       if (url.endsWith('/audio/speech')) {
         const parsed = JSON.parse(String(init?.body));
         calls.push({ url, body: parsed });
-        const fakeMp3 = new Uint8Array([0xff, 0xfb, 0x90, 0x00, 0x11, 0x22]);
-        return new Response(fakeMp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+        // Simulate ZenMux Gemini TTS returning JSON-wrapped base64 WAV
+        const fakeWav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00]);
+        return new Response(
+          JSON.stringify({ audio: uint8ToBase64(fakeWav), mime_type: 'audio/wav' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
       }
       return new Response('Not found', { status: 404 });
     }) as typeof fetch;
@@ -76,7 +82,8 @@ describe('OpenAICompatibleEngine (ZenMux / generic gateway)', () => {
       directAudioModel: 'qwen/qwen3.8-omni-flash',
       dubbingEnabled: true,
       ttsProvider: 'openai-compatible',
-      ttsModel: 'bytedance/doubao-seed-tts-3.0',
+      ttsModel: 'google/gemini-3.8-flash-lite-tts',
+      ttsVoice: 'Aoede',
       vadSilenceMs: 300,
       vadMinSpeechMs: 300,
       vadThreshold: 0.02
@@ -99,15 +106,26 @@ describe('OpenAICompatibleEngine (ZenMux / generic gateway)', () => {
 
     const chatCall = calls.find((c) => c.url === 'https://zenmux.ai/api/v1/chat/completions');
     expect(chatCall).toBeDefined();
-    const userContent = (chatCall!.body as { messages: Array<{ content: Array<{ type: string; input_audio?: { format: string } }> }> }).messages[1].content;
+    const userContent = (chatCall!.body as { messages: Array<{ content: Array<{ type: string; input_audio?: { format: string; data: string } }> }> }).messages[1].content;
     expect(userContent[1].type).toBe('input_audio');
     expect(userContent[1].input_audio?.format).toBe('wav');
+    // qwen/* models require data URI format on ZenMux
+    expect(userContent[1].input_audio?.data.startsWith('data:audio/wav;base64,')).toBe(true);
 
     const ttsCall = calls.find((c) => c.url === 'https://zenmux.ai/api/v1/audio/speech');
     expect(ttsCall).toBeDefined();
-    expect((ttsCall!.body as { model: string; input: string }).model).toBe('bytedance/doubao-seed-tts-3.0');
-    expect((ttsCall!.body as { input: string }).input).toBe('欢迎回到本频道！');
+    expect((ttsCall!.body as { model: string; response_format: string }).model).toBe('google/gemini-3.8-flash-lite-tts');
+    expect((ttsCall!.body as { response_format: string }).response_format).toBe('pcm');
     expect(col.encodedDubs).toHaveLength(1);
+    expect(col.encodedDubs[0].byteLength).toBe(8);
+
+    expect(shouldUseAudioDataUri('qwen/qwen3.8-omni-flash')).toBe(true);
+    expect(shouldUseAudioDataUri('google/gemini-3.5-flash-lite')).toBe(false);
+
+    const binaryRes = new Response(new Uint8Array([1, 2, 3, 4]), {
+      headers: { 'Content-Type': 'audio/mpeg' }
+    });
+    expect((await extractAudioArrayBuffer(binaryRes)).byteLength).toBe(4);
 
     await engine.stop();
   });
